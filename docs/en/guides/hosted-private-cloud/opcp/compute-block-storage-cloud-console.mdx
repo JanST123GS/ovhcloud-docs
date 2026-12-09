@@ -1,20 +1,21 @@
 ---
-title: Using Compute and Block Storage on OPCP
-description: Find out how to create instances, volumes and private networks with the Compute and Block Storage service in the OPCP Cloud Console
-lastUpdated: 2026-11-30
+title: Using Compute, Block Storage and Network on OPCP
+description: Find out how to create instances, volumes, private networks, gateways, floating IPs and load balancers with the Compute, Block Storage and Network service in the OPCP Cloud Console
+lastUpdated: 2026-12-09
 ---
 
 [[fragment:cloudstore-alpha|en]]
 
 ## Objective
 
-**This guide shows Organization users how to create instances (virtual machines), block storage volumes and private networks with the Compute and Block Storage service in the OPCP Cloud Console.**
+**This guide shows Organization users how to create instances (virtual machines), block storage volumes, private networks, gateways, floating IPs and load balancers with the Compute, Block Storage and Network service in the OPCP Cloud Console.**
 
 ## Requirements
 
 - Access to the OPCP Cloud Console, as described in the guide [OPCP Cloud Console](/guides/hosted-private-cloud/opcp/cloud-console-getting-started).
-- The **Compute and Block Storage** service enabled for your Organization by your IT Admin, as described in the guide [Deploying and scaling Compute and Block Storage on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console).
+- The **Compute, Block Storage and Network** service enabled for your Organization by your IT Admin, as described in the guide [Deploying and scaling Compute, Block Storage and Network on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console).
 - An SSH public key: the instance creation form requires one.
+- To use gateways and floating IPs: the name of the **external network** of the service, which your IT Admin gives you.
 
 ## Instructions
 
@@ -25,9 +26,14 @@ lastUpdated: 2026-11-30
 | **Instances** | Create, start, shut off, reboot and delete virtual machines. Open their console in the browser. Change their flavor. |
 | **Block Storage** | Create volumes, attach them to instances and detach them. Every instance boots from a volume. Increasing the size of a volume is only possible in Horizon or with the OpenStack CLI. |
 | **Private Networks** | Create networks that are isolated from the other Organizations, and connect instances to them. |
+| **Gateways** | Connect a private network to the network of your company, so that its instances can reach it. |
+| **Floating IPs** | Give an instance or a load balancer an address on the network of your company, to reach it from there. |
+| **Load Balancers** | Spread TCP or UDP traffic over several instances, with health checks. |
 | **SSH keys** | Store the public keys injected into new instances. |
 
-You manage these resources in the service Console, in Horizon for the cases the Console does not cover yet, or with the OpenStack CLI.
+You manage these resources in the service Console, in Horizon for the cases the Console does not cover yet, or with the OpenStack CLI. In the Alpha, gateways and load balancers are managed in Horizon or with the OpenStack CLI.
+
+{/* TODO SOV-4937: the package sets PANEL_FEATURE_FLOATING_IP=1 since v0.3.1-alpha.1. Check on int2/demo4 what the Console offers for floating IPs (and gateways) and describe it here and in the menu table below. */}
 
 ### Opening the service
 
@@ -47,6 +53,8 @@ In the Console, the menu gives access to your resources:
 | <code className="action">Compute</code> > <code className="action">Instances</code> | Your instances. |
 | <code className="action">Storage</code> > <code className="action">Block Storage</code> | Your volumes. |
 | <code className="action">Network</code> > <code className="action">Private Networks</code> | Your private networks. |
+
+In Horizon, the gateways, floating IPs and load balancers are under <code className="action">Project</code> > <code className="action">Network</code>, in <code className="action">Routers</code>, <code className="action">Floating IPs</code> and <code className="action">Load Balancers</code>.
 
 Your user settings are in the menu of the user icon at the top right, under <code className="action">User settings</code>:
 
@@ -106,9 +114,31 @@ You can also create the key directly in the instance creation form, with <code c
 5. Click <code className="action">Create</code>.
 
 :::info
-In the Alpha, private networks cannot be connected to the Internet. Leave <code className="action">Connect to Public Internet</code> off.
+In the Alpha, connect a private network to the outside through a gateway, as described in the "[Connecting a private network to the outside](#connecting-a-private-network-to-the-outside)" section. Leave <code className="action">Connect to Public Internet</code> off.
 
 :::
+
+{/* TODO SOV-4937: check what "Connect to Public Internet" does with the released package (creates a gateway on the external network?). If it works, describe it as the Console way and drop the info box. */}
+
+### Connecting a private network to the outside
+
+A **gateway** (an OpenStack router) connects a private network to the external network of the service, that is to the network of your company. The instances of the private network can then reach it, with the outbound address of the gateway. To reach an instance from the outside, give it a floating IP (see the "[Making an instance reachable with a floating IP](#making-an-instance-reachable-with-a-floating-ip)" section).
+
+With the OpenStack CLI (see the "[Using the OpenStack CLI](#using-the-openstack-cli)" section):
+
+```bash
+EXT_NET=<external network>      # given by your IT Admin
+SUBNET=<subnet of your private network>
+openstack router create my-gateway
+openstack router set --external-gateway "$EXT_NET" my-gateway
+openstack router add subnet my-gateway "$SUBNET"
+```
+
+In Horizon: <code className="action">Project</code> > <code className="action">Network</code> > <code className="action">Routers</code>, <code className="action">Create Router</code> with the external network, then on the router <code className="action">Interfaces</code> > <code className="action">Add Interface</code> with the subnet of your private network.
+
+Whether your instances reach the Internet depends on the network of your company: the gateway gives them access to that network only.
+
+{/* TODO SOV-4937: run as an Organization User (SOV-3772): router create + external gateway without a fixed IP must work with the member role; SNAT stays on by default (Q-30). */}
 
 ### Creating an instance
 
@@ -126,10 +156,38 @@ The instance is `building`, then `active`. The list of instances shows its statu
 
 <img className="thumbnail" alt="List of instances in the Compute and Block Storage Console" src="/images/hosted-private-cloud/opcp/compute-block-storage-cloud-console/instances.png" loading="lazy" />
 
+### Making an instance reachable with a floating IP
+
+A **floating IP** is an address of the external network that you attach to an instance. The instance is then reachable at this address from the network of your company. The private network of the instance must be connected to a gateway first (see the "[Connecting a private network to the outside](#connecting-a-private-network-to-the-outside)" section).
+
+1. **Create a floating IP and attach it** to the instance:
+
+    ```bash
+    openstack floating ip create "$EXT_NET"
+    openstack server add floating ip <instance> <floating IP>
+    ```
+
+    In Horizon: in <code className="action">Compute</code> > <code className="action">Instances</code>, choose <code className="action">Associate Floating IP</code> on the instance.
+
+2. **Allow the traffic in a security group.** Security groups filter the traffic to your instances, and the `default` security group lets in only the traffic from its own instances. To allow SSH from your network, add a rule, ideally limited to your address range:
+
+    ```bash
+    openstack security group rule create --protocol tcp --dst-port 22 --remote-ip <your address range> default
+    ```
+
+3. **Connect over SSH** with the default user of the image, for example:
+
+    ```bash
+    ssh debian@<floating IP>
+    ```
+
+To release the address, detach it with `openstack server remove floating ip <instance> <floating IP>`, then delete it with `openstack floating ip delete <floating IP>`. A floating IP you keep stays reserved for your Organization.
+
+{/* TODO SOV-4937: check which security group the Console puts on new instances, and whether rules can be edited in the Console. */}
+
 ### Connecting to an instance
 
-In the Alpha, instances cannot be reached from outside the platform: there is no public IP address and no floating IP, so you cannot connect to them over SSH from your workstation.
-
+- **With a floating IP**: connect over SSH from your workstation, as described in the "[Making an instance reachable with a floating IP](#making-an-instance-reachable-with-a-floating-ip)" section.
 - **In the browser**: in the list of instances, click the console icon of the instance, or open the instance and click <code className="action">VNC</code>. The console of the instance opens in the browser.
 - **Between instances**: an instance can reach the other instances of the same private network over SSH, for example `ssh debian@192.168.1.10` with the default user of the image. The source instance needs a private key whose public key is on the target instance. Your own private key stays on your workstation, so create a key pair for this:
   1. In the VNC console of the source instance (logging in needs a password, see below), run `ssh-keygen -t ed25519` and display the public key with `cat ~/.ssh/id_ed25519.pub`.
@@ -178,13 +236,73 @@ To connect an existing instance to another private network:
 
 The instance gets a new network interface with an address from that network. To disconnect the instance, choose <code className="action">Detach instance</code> on the network.
 
+### Creating a load balancer
+
+A **load balancer** spreads the traffic it receives on one address over the instances of a pool, and sends it only to the instances that pass the health check. In the Alpha, load balancers handle TCP and UDP. Each load balancer runs on two hosts of the platform, one active and one standby.
+
+The example below balances TCP port 80 over two instances of a private network. With the OpenStack CLI:
+
+1. **Create the load balancer** on the subnet of your instances:
+
+    ```bash
+    openstack loadbalancer create --name my-lb --vip-subnet-id "$SUBNET" --wait
+    ```
+
+2. **Create a listener**, the port on which the load balancer receives the traffic:
+
+    ```bash
+    openstack loadbalancer listener create --name my-listener --protocol TCP --protocol-port 80 my-lb --wait
+    ```
+
+3. **Create a pool** and choose how the traffic is spread, here round robin:
+
+    ```bash
+    openstack loadbalancer pool create --name my-pool --listener my-listener --protocol TCP --lb-algorithm ROUND_ROBIN --wait
+    ```
+
+4. **Add a health check**, which takes an instance out of the pool when it stops answering:
+
+    ```bash
+    openstack loadbalancer healthmonitor create --name my-check --type TCP --delay 5 --timeout 3 --max-retries 3 my-pool --wait
+    ```
+
+5. **Add the instances** to the pool, with their address on the subnet:
+
+    ```bash
+    openstack loadbalancer member create --subnet-id "$SUBNET" --address 192.168.1.10 --protocol-port 80 my-pool --wait
+    openstack loadbalancer member create --subnet-id "$SUBNET" --address 192.168.1.11 --protocol-port 80 my-pool --wait
+    ```
+
+6. **Allow the traffic of the load balancer** to the instances, in their security group:
+
+    ```bash
+    openstack security group rule create --protocol tcp --dst-port 80 --remote-ip 192.168.1.0/24 default
+    ```
+
+7. To reach the load balancer from the network of your company, **attach a floating IP to its address**. The private network must be connected to a gateway:
+
+    ```bash
+    VIP_PORT=$(openstack loadbalancer show my-lb -f value -c vip_port_id)
+    openstack floating ip create --port "$VIP_PORT" "$EXT_NET"
+    ```
+
+The load balancer is ready when `openstack loadbalancer show my-lb` shows `provisioning_status` `ACTIVE` and `operating_status` `ONLINE`. For UDP, use `--protocol UDP` for the listener and the pool, and `--type UDP-CONNECT` for the health check.
+
+In Horizon: <code className="action">Project</code> > <code className="action">Network</code> > <code className="action">Load Balancers</code>, <code className="action">Create Load Balancer</code>. The wizard asks for the same items: subnet, listener, pool, members and health check.
+
+{/* TODO SOV-4937: run these steps as an Organization User on the released package (member role vs Octavia RBAC, ADR-0023), and check the balancing algorithms offered (ROUND_ROBIN, LEAST_CONNECTIONS, SOURCE_IP) and the load balancer flavor/size the user can choose. */}
+
 ### Known limitations
 
 The Alpha has the following known limitations:
 
 | What you notice | What to do |
 |-----------------|------------|
-| Instances cannot be reached from outside the platform: private networks have no Internet connection, and there are no floating IP addresses. | Use the VNC console, or connect from another instance of the same private network (see the "[Connecting to an instance](#connecting-to-an-instance)" section). |
+| The Console has no screens for gateways and load balancers. | Use Horizon or the OpenStack CLI. |
+| Gateways are not highly available. When the host of a gateway fails, the gateway moves to another host after about two minutes, and open connections are cut. | Make your applications reconnect. Highly available gateways are planned for the Beta. |
+| After the loss of a host, a load balancer keeps running without a standby. | Recreate the load balancer to get a standby again. |
+| Load balancers handle TCP and UDP only. | Handle HTTP and TLS in your instances. |
+| Floating IPs and load balancers work with instances only, not with bare-metal hosts. | None in the Alpha. |
 | User data entered in the Console is not applied. | Paste it base64-encoded (see the "[Connecting to an instance](#connecting-to-an-instance)" section). |
 | The Console has no option to increase the size of a volume. | Use Horizon or the OpenStack CLI. |
 | You increase the size of a volume attached to a running instance, but the instance still sees the old size. | Shut off the instance, increase the size of the volume, then start the instance again. |
@@ -201,6 +319,9 @@ The following features are not available in the Alpha:
 - bare-metal instances and GPU instances.
 - backups to Object Storage.
 - monitoring and alerts for instances.
+- HTTP and HTTPS listeners and certificates for load balancers.
+- highly available gateways.
+- IPv6 on the external network.
 
 ## Go further
 
@@ -208,7 +329,7 @@ The following features are not available in the Alpha:
 
 [How to deploy an instance via the OpenStack CLI](/guides/hosted-private-cloud/opcp/how-to-setup-instance-from-cli)
 
-[Deploying and scaling Compute and Block Storage on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console)
+[Deploying and scaling Compute, Block Storage and Network on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console)
 
 [[fragment:professional-services|en]]
 

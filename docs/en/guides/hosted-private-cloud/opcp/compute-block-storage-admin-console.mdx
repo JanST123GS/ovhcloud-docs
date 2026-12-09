@@ -1,25 +1,28 @@
 ---
-title: Deploying and scaling Compute and Block Storage on OPCP
-description: Find out how to deploy, configure and scale the Compute and Block Storage service from the OPCP Admin Console, and enable it for Organizations
-lastUpdated: 2026-12-01
+title: Deploying and scaling Compute, Block Storage and Network on OPCP
+description: Find out how to deploy, configure and scale the Compute, Block Storage and Network service from the OPCP Admin Console, connect it to your network and enable it for Organizations
+lastUpdated: 2026-12-09
 ---
 
 [[fragment:cloudstore-alpha|en]]
 
 ## Objective
 
-**This guide shows IT Admins how to deploy the Compute and Block Storage service from the OPCP Admin Console, configure it, scale it and enable it for Organizations.**
+**This guide shows IT Admins how to deploy the Compute, Block Storage and Network service from the OPCP Admin Console, configure it, connect it to your network, scale it and enable it for Organizations.**
 
-**Compute and Block Storage** provides virtual machines (instances), persistent block storage volumes and private networks to the Organizations of your platform. It is built on OpenStack: Nova runs the instances on hypervisors, and Cinder stores the volumes in a Ceph cluster. The hypervisors and the Ceph cluster run on bare-metal hosts of your OPCP.
+**Compute, Block Storage and Network** provides virtual machines (instances), persistent block storage volumes, private networks, gateways, floating IPs and load balancers to the Organizations of your platform. In the Service Catalog, it is listed as **CBN Service**. It is built on OpenStack: Nova runs the instances on hypervisors, Cinder stores the volumes in a Ceph cluster, Neutron provides the networks, gateways and floating IPs, and Octavia provides the load balancers. All of them run on bare-metal hosts of your OPCP.
 
-This guide covers what is specific to Compute and Block Storage. The general steps (Service Catalog, Service Deployments, Organizations) are described in the guide [OPCP Admin Console](/guides/hosted-private-cloud/opcp/admin-console-getting-started). How Organization users work with the service is described in the guide [Using Compute and Block Storage on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-cloud-console).
+This guide covers what is specific to Compute, Block Storage and Network. The general steps (Service Catalog, Service Deployments, Organizations) are described in the guide [OPCP Admin Console](/guides/hosted-private-cloud/opcp/admin-console-getting-started). How Organization users work with the service is described in the guide [Using Compute, Block Storage and Network on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-cloud-console).
 
 ## Requirements
 
 - Access to the OPCP Admin Console, as described in the guide [OPCP Admin Console](/guides/hosted-private-cloud/opcp/admin-console-getting-started).
 - Bare-metal hosts enrolled in OPCP Core, available in OpenStack and not used by another service:
     - at least **1 host for the `compute` Host Pool**, which becomes a hypervisor. Add more hosts for capacity, and to keep instances running when a hypervisor fails. Each needs a data disk of at least 1,000 GiB. AMD EPYC hosts must have their NUMA mode set to **NPS4** (see the "[Setting the NUMA mode of AMD EPYC hosts](#setting-the-numa-mode-of-amd-epyc-hosts)" section);
-    - at least **3 hosts for the `storage` Host Pool**, which form the Ceph cluster. Ceph keeps 3 copies of each volume, each on a different host. 3 hosts are enough for an evaluation. For production, use at least **4 hosts**: when a host fails, Ceph can then restore the third copy of each volume on the remaining hosts. We recommend the **HIGH-PERFORMANCE-STORAGE** server of the OPCP hardware catalogue: 2 NVMe disks of 1.92 TB for the operating system and 6 to 22 NVMe data disks of 3.84 or 7.68 TB. On each storage host, the 2 smallest disks under 2,000 GiB hold the mirrored operating system, and the data disks are used by Ceph.
+    - at least **3 hosts for the `storage` Host Pool**, which form the Ceph cluster. Ceph keeps 3 copies of each volume, each on a different host. 3 hosts are enough for an evaluation. For production, use at least **4 hosts**: when a host fails, Ceph can then restore the third copy of each volume on the remaining hosts. We recommend the **HIGH-PERFORMANCE-STORAGE** server of the OPCP hardware catalogue: 2 NVMe disks of 1.92 TB for the operating system and 6 to 22 NVMe data disks of 3.84 or 7.68 TB. On each storage host, the 2 smallest disks under 2,000 GiB hold the mirrored operating system, and the data disks are used by Ceph;
+    - optionally, hosts for the **`network` Host Pool**, which run the gateways and the load balancers. Without them, the hypervisors run them (see the "[Network layout](#network-layout)" section). Use at least **2 hosts**, with the same requirements as the hypervisors.
+- To run load balancers: at least **2 hosts that can run them**, that is 2 hosts in the `network` Host Pool, or 2 hypervisors when the `network` Host Pool is empty. Each load balancer runs on two hosts, one active and one standby.
+- To connect the private networks of the Organizations to your network: the network handoff data described in the "[Connecting the service to your network](#connecting-the-service-to-your-network)" section.
 - An Organization to enable the service for. To create one, read the "[Creating an Organization](/guides/hosted-private-cloud/opcp/admin-console-getting-started#creating-an-organization)" section of the "OPCP Admin Console" guide.
 
 ## Instructions
@@ -31,9 +34,23 @@ This guide covers what is specific to Compute and Block Storage. The general ste
 | **Control plane** | The OPCP controller | Deployed once per Service Deployment. Runs the OpenStack services that manage instances and volumes, and a Horizon web interface. |
 | **Hypervisors** | Hosts of the `compute` Host Pool | Run the instances. They are shared by all Organizations the service is enabled for. |
 | **Ceph cluster** | Hosts of the `storage` Host Pool | Stores the block storage volumes. |
+| **Network hosts** | Hosts of the `network` Host Pool, or the hypervisors when it is empty | Run the gateways (OpenStack routers) and the load balancers. Each load balancer runs as two small virtual machines, called amphorae: one active, one standby. |
 | **Data plane** | The OPCP controller | Created for each Organization when you enable the service for it. Gives the Organization its own OpenStack project, its access through the OPCP Cloud Console and its own web interface for the service. |
 
-Each Organization only sees its own instances, volumes and networks.
+Each Organization only sees its own instances, volumes, networks, gateways, floating IPs and load balancers.
+
+### Network layout
+
+The `network` Host Pool is optional. Choose the layout when you deploy the service:
+
+| Layout | `network` Host Pool | Gateways and load balancers run on | Use it for |
+|--------|---------------------|------------------------------------|------------|
+| **Shared** | Empty | The hypervisors, next to the instances | Evaluations and small platforms. No extra hosts are needed. |
+| **Dedicated network hosts** | 2 hosts or more | The hosts of the `network` Host Pool only | Keeping the network traffic of the Organizations away from the hosts of their instances. |
+
+In both layouts, the hosts that run the gateways carry the traffic between the private networks and your network: they need the uplink VLAN described in the "[Connecting the service to your network](#connecting-the-service-to-your-network)" section.
+
+{/* TODO SOV-4937: confirm whether OPCP puts the uplink VLAN on the switch ports of these hosts by itself, or the operator does (NSQ-052). */}
 
 ### Setting the NUMA mode of AMD EPYC hosts
 
@@ -64,7 +81,8 @@ You need [OpenStack CLI access to OPCP](/guides/hosted-private-cloud/opcp/how-to
 2. **Choose the version of your service**, then click <code className="action">Next</code>.
 3. **Allocate the host pools**:
     - `compute`: select the hosts that become hypervisors;
-    - `storage`: select the hosts that form the Ceph cluster.
+    - `storage`: select the hosts that form the Ceph cluster;
+    - `network`: select the hosts that run the gateways and the load balancers, or leave it empty for the shared layout (see the "[Network layout](#network-layout)" section).
 
     A host can belong to only one Host Pool.
 
@@ -75,12 +93,14 @@ You need [OpenStack CLI access to OPCP](/guides/hosted-private-cloud/opcp/how-to
 
     <img className="thumbnail" alt="Allocating the hosts of a Host Pool: OpenStack project and list of available hosts" src="/images/hosted-private-cloud/opcp/compute-block-storage-admin-console/deploy_host_pools.png" loading="lazy" />
 
-4. **Configure your service**. The service has 3 settings, each with a default value that suits most deployments. See the "[Settings](#settings)" section below.
+4. **Configure your service**. The service has 4 settings, each with a default value that suits most deployments. See the "[Settings](#settings)" section below.
 5. Click <code className="action">Deploy</code>.
 
-The deployment installs the hypervisors and the Ceph cluster. It takes from several tens of minutes to a few hours, depending on the number of hosts. The Service Deployment is `deploying`, then `deployed`.
+The deployment installs the hypervisors, the Ceph cluster and the network hosts. It takes from several tens of minutes to a few hours, depending on the number of hosts. The Service Deployment is `deploying`, then `deployed`.
 
-Once it is `deployed`, the <code className="action">Host pools</code> tab of the Service Deployment lists the hosts of the `compute` and `storage` Host Pools.
+Once it is `deployed`, the <code className="action">Host pools</code> tab of the Service Deployment lists the hosts of the `compute`, `storage` and `network` Host Pools. Then check the `warnings` output (see the "[Outputs](#outputs)" section).
+
+{/* TODO SOV-4937: new screenshots with the network Host Pool, from the released package. */}
 
 <img className="thumbnail" alt="Host pools tab of a Compute and Block Storage Service Deployment: compute and storage hosts" src="/images/hosted-private-cloud/opcp/compute-block-storage-admin-console/deployment_host_pools.png" loading="lazy" />
 
@@ -92,11 +112,28 @@ The instance flavors (`opcp-` flavors) and the host aggregate that places them o
 |---------|---------|-------------|
 | `horizon_enabled` | `true` | Deploys the Horizon web interface. Organization users reach it through a link in the OPCP Cloud Console, for the cases the service interface does not cover yet. |
 | `allow_uninstall_with_bound_nodes` | `false` | Allows deleting the Service Deployment while hosts are still in use. The hosts are then released and wiped. Leave it at `false` unless OVHcloud support asks you to change it. |
+| `single_switch_network` | `false` | Set it to `true` only when all network cards of the hosts are connected to a single top-of-rack switch, as on some test platforms. The deployment then skips the check that each network bond spans two switches, and the hosts have no switch redundancy. Leave it at `false` in production. |
 | `ceph_publish_endpoint_as_default` | `auto` | Makes the Ceph cluster of this Service Deployment the default volume type of the platform: volumes created without a type are stored there. Only one storage cluster per platform can be the default. `auto`: yes, unless another one already is. `always`: yes, and the deployment fails while another one is. `never`: no. Leave it at `auto`. |
 
 ### Outputs
 
-Once the Service Deployment is `deployed`, its <code className="action">Outputs</code> tab shows, among others, the hosts of each Host Pool (`compute_nodes`, `storage_nodes`) and the address of Horizon (`horizon_url`).
+Once the Service Deployment is `deployed`, its <code className="action">Outputs</code> tab shows, among others:
+
+| Output | Content |
+|--------|---------|
+| `compute_nodes`, `storage_nodes`, `network_nodes` | The hosts of each Host Pool. `network_nodes` is empty in the shared layout. |
+| `network_pool` | The identifier of the `network` Host Pool. Empty in the shared layout. |
+| `horizon_url` | The address of Horizon. |
+| `warnings` | The limitations of this deployment, or `none`. A warning never makes the deployment fail. |
+
+The `warnings` output can show:
+
+| Warning | Meaning | What to do |
+|---------|---------|------------|
+| `Only 1 compute node and no network node: load balancers need at least 2 …` | The shared layout has a single hypervisor, so load balancers cannot run on two hosts. Instances, volumes, gateways and floating IPs are not affected. | Add a host to the `compute` Host Pool, or 2 hosts to the `network` Host Pool. |
+| `Only 1 network node: load balancers need at least 2 …` | The `network` Host Pool has a single host, so load balancers cannot run on two hosts. Instances, volumes, gateways and floating IPs are not affected. | Add a second host to the `network` Host Pool. |
+
+{/* TODO SOV-4937: the package text says load balancers then fail with NoValidHost. Since irobox PR #1366 the anti-affinity is soft, so on one host both amphorae may start there. Test on int2 with one host and align this table (and the warning text in the package) with the result. */}
 
 Each Enabled Service has its own Outputs, used by the Organization's users. They are shown in the <code className="action">Overview</code> tab of the service in the OPCP Cloud Console:
 
@@ -106,25 +143,56 @@ Each Enabled Service has its own Outputs, used by the Organization's users. They
 | `Horizon` | The link that signs the Organization's users in to Horizon, if `horizon_enabled` is `true`. |
 | `OpenRC` | An `openrc.sh` file for the OpenStack CLI. It holds no secret: users authenticate with an application credential of their own. |
 
+### Connecting the service to your network
+
+Organization users connect their private networks to your network through gateways, and make instances or load balancers reachable with floating IPs. Floating IPs and the outbound addresses of the gateways come from one address range of your network, the **external network** of the service.
+
+In the Alpha, OVHcloud or the operator of your data centre sets up this connection once the Service Deployment is `deployed`:
+
+1. **The uplink**: a VLAN between your routers and the top-of-rack switches of OPCP, over one LACP bundle with one link per switch.
+2. **The external network** in OpenStack, on that VLAN, with the address range of the floating IPs. It is shared by all Organizations: each Organization only sees its own floating IPs and gateways.
+3. **A first check**: a gateway reaches your network, and a floating IP can be reached from it.
+
+To prepare it, send the following **network handoff data** to OVHcloud:
+
+| Data | Description |
+|------|-------------|
+| VLAN ID | A free VLAN between 199 and 665, or between 667 and 3999. |
+| Address range | The subnet (CIDR) from which floating IPs and gateway addresses are taken. Private or public addresses, as you choose. |
+| Allocation pool | The first and last address of the part of the range OPCP may hand out. It must leave out your gateway and your router addresses. |
+| Gateway IP | The address of your router, the one shared by your two routers if you have a pair. |
+| Router addresses | The own addresses of your routers in the range, so that they are never handed out. |
+| MTU | 1500 at most. |
+| Links | The number and speed of the links, one per OPCP switch, and your port names. The OPCP side uses LACP in active mode. |
+| DNS server | Optional: the DNS server the instances use. |
+
+Your network reaches the floating IPs directly on the uplink VLAN: no route is needed on your side. Dynamic routing (BGP) is not available in the Alpha.
+
+{/* TODO SOV-4937: check this list against the runbooks external-connectivity-l2-uplink-alpha and external-network-fip-router-alpha once they ran on demo4. Tell the IT Admin the name the external network gets (it is chosen per platform), since the users need it. */}
+
 ### Enabling the service for an Organization
 
 Enable the Service Deployment for each Organization that needs instances, as described in the "[Enabling a service for an Organization](/guides/hosted-private-cloud/opcp/admin-console-getting-started#enabling-a-service-for-an-organization)" section of the "OPCP Admin Console" guide.
 
 - The hypervisors and the Ceph cluster are shared between Organizations: the Host Pool step is marked `not applicable`.
 - There is no property to fill in: the service takes everything it needs from the Outputs of the Service Deployment.
+- The Organization gets the whole service, network functions included. In the Alpha, there is no setting to turn gateways, floating IPs or load balancers on or off per Organization.
 
-The Enabled Service is `deploying`, then `deployed`. The Organization's users then find **Compute and Block Storage** in the OPCP Cloud Console. Send them the guide [Using Compute and Block Storage on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-cloud-console).
+The Enabled Service is `deploying`, then `deployed`. The Organization's users then find the service in the OPCP Cloud Console. Send them the guide [Using Compute, Block Storage and Network on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-cloud-console).
 
 ### Scaling the service
 
 #### Adding hosts
 
-To add capacity, open the <code className="action">⋮</code> menu of the Service Deployment and choose <code className="action">Expand capacity</code>, as described in the "[Scaling capacity](/guides/hosted-private-cloud/opcp/admin-console-getting-started#scaling-capacity)" section of the "OPCP Admin Console" guide. In the dialog, first choose the Host Pool to expand, `compute` or `storage`, then select the hosts to add.
+To add capacity, open the <code className="action">⋮</code> menu of the Service Deployment and choose <code className="action">Expand capacity</code>, as described in the "[Scaling capacity](/guides/hosted-private-cloud/opcp/admin-console-getting-started#scaling-capacity)" section of the "OPCP Admin Console" guide. In the dialog, first choose the Host Pool to expand, `compute`, `storage` or `network`, then select the hosts to add.
 
 <img className="thumbnail" alt="Expand capacity dialog: choice of the Host Pool and list of available hosts" src="/images/hosted-private-cloud/opcp/compute-block-storage-admin-console/expand_capacity.png" loading="lazy" />
 
 - A host added to the `compute` Host Pool becomes a new hypervisor.
 - A host added to the `storage` Host Pool joins the Ceph cluster, and its disks add to the storage capacity.
+- A host added to the `network` Host Pool runs gateways and load balancers. Existing gateways and load balancers stay where they are: only new ones can be placed on the new host.
+
+{/* TODO SOV-4937: verify on int2 whether expanding an empty network Host Pool (shared layout to dedicated) is supported, and what happens to the gateways on the hypervisors. */}
 
 A new hypervisor joins the host aggregate of the `opcp-` flavors by itself and runs instances once it is set up.
 
@@ -134,7 +202,7 @@ Removing hosts from a Service Deployment is not supported in the Alpha.
 
 ### Deleting the service
 
-1. Ask the Organizations to delete all their instances and volumes. If an Organization cannot do it, for example because its admin has lost access, delete them on its behalf as described in the "[Deleting an Organization's instances and volumes](#deleting-an-organizations-instances-and-volumes)" section.
+1. Ask the Organizations to delete all their load balancers, floating IPs, gateways, instances and volumes. If an Organization cannot do it, for example because its admin has lost access, delete them on its behalf as described in the "[Deleting an Organization's instances and volumes](#deleting-an-organizations-instances-and-volumes)" section.
 2. Disable the service for each Organization.
 3. Delete the Service Deployment, as described in the "[Disabling a service or deleting a Service Deployment](/guides/hosted-private-cloud/opcp/admin-console-getting-started#disabling-a-service-or-deleting-a-service-deployment)" section of the "OPCP Admin Console" guide.
 
@@ -146,6 +214,8 @@ Delete all instances and volumes before deleting the Service Deployment. Instanc
 #### Deleting an Organization's instances and volumes
 
 As an OPCP administrator, you can delete the instances and volumes of an Organization yourself with the OpenStack CLI.
+
+{/* TODO SOV-4937: extend this procedure to the load balancers, floating IPs and gateways of the Organization (openstack loadbalancer delete --cascade, floating ip delete, router remove subnet / unset --external-gateway / router delete), tested on int2. */}
 
 :::warning
 This permanently deletes the Organization's instances, volumes and volume snapshots. Agree on it with the Organization first.
@@ -193,8 +263,13 @@ The Alpha has the following known limitations:
 | Limitation | What to do |
 |------------|------------|
 | Compute and Block Storage can be deployed only once per platform: a second deployment fails. | Deploy the service only once per platform. |
-| A Service Deployment cannot be upgraded in place. | Delete it as described in [Deleting the service](#deleting-the-service), then contact OVHcloud to have the remaining resources cleaned up before you deploy the new version. |
+| A Service Deployment cannot be upgraded in place. A deployment of an earlier version without the network functions cannot be extended with them. | Delete it as described in [Deleting the service](#deleting-the-service), then contact OVHcloud to have the remaining resources cleaned up before you deploy the new version. |
 | Disabling the service fails for an Organization whose name contains a space, and that blocks the deletion of the Service Deployment. An Organization cannot be renamed. | Use Organization names without spaces. For an existing Organization with a space in its name, contact OVHcloud to have the service disabled for it. |
+| Gateways are not highly available. When the host of a gateway fails, the gateway moves to another host after about two minutes, and open connections are cut. | Plan for this interruption. Highly available gateways are planned for the Beta. |
+| A load balancer is not moved after the loss of one of its hosts: it keeps running on the other host, without a standby. | Ask the Organization to recreate the load balancer once enough hosts are available. |
+| All Organizations share the external network and its address range. They cannot see each other's floating IPs or gateways. | Size the address range for all Organizations. |
+| The network functions cannot be turned off for an Organization. | None in the Alpha. |
+| Load balancers handle TCP and UDP only. HTTP and HTTPS listeners and certificates are not available. | Handle HTTP and TLS in the instances. |
 | Deleting a Service Deployment leaves resources behind, including the mark that makes its Ceph cluster the default volume type, and the Ceph cluster is deliberately kept. A new deployment fails until they are cleaned up. | Contact OVHcloud to have them cleaned up before you deploy again. |
 
 ### Troubleshooting
@@ -203,13 +278,16 @@ The Alpha has the following known limitations:
 |-----------------|------------|
 | The deployment takes a long time, or the first attempts to set up a hypervisor fail. | Wait: the deployment retries automatically and usually succeeds on the second or third attempt. If it stays in error, contact OVHcloud. |
 | Setting up a hypervisor fails on an AMD EPYC host. | Check that the NUMA mode of the host is set to **NPS4** (see the "[Setting the NUMA mode of AMD EPYC hosts](#setting-the-numa-mode-of-amd-epyc-hosts)" section), or use another host. |
-| Deleting the Service Deployment never finishes. | Delete all instances and volumes first (see the "[Deleting the service](#deleting-the-service)" section). If the deletion is already stuck, contact OVHcloud. |
+| Creating a load balancer fails. | Check the `warnings` output: the service needs at least 2 hosts that can run load balancers (see the "[Network layout](#network-layout)" section). |
+| Deleting the Service Deployment never finishes. | Delete all load balancers, floating IPs, gateways, instances and volumes first (see the "[Deleting the service](#deleting-the-service)" section). If the deletion is already stuck, contact OVHcloud. |
 
 ## Go further
 
 [OPCP Admin Console](/guides/hosted-private-cloud/opcp/admin-console-getting-started)
 
-[Using Compute and Block Storage on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-cloud-console)
+[Using Compute, Block Storage and Network on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-cloud-console)
+
+[Network integration and connectivity for OPCP](/guides/hosted-private-cloud/opcp/opcp-network-architecture)
 
 [Ceph RBD Block Storage - Performance, Resilience and Scalability with OpenStack](/guides/hosted-private-cloud/opcp/storage-ceph-rbd-overview)
 
