@@ -1,19 +1,19 @@
 ---
-title: Using Compute, Block Storage and Network on OPCP
-description: Find out how to create instances, volumes, private networks, gateways, floating IPs and load balancers with the Compute, Block Storage and Network service in the OPCP Cloud Console
-lastUpdated: 2026-12-09
+title: Using the OpenStack Service on OPCP
+description: Find out how to create instances, volumes, private networks, gateways, floating IPs and load balancers with the OpenStack Service in the OPCP Cloud Console
+lastUpdated: 2026-12-15
 ---
 
 [[fragment:cloudstore-alpha|en]]
 
 ## Objective
 
-**This guide shows Organization users how to create instances (virtual machines), block storage volumes, private networks, gateways, floating IPs and load balancers with the Compute, Block Storage and Network service in the OPCP Cloud Console.**
+**This guide shows Organization users how to create instances (virtual machines), block storage volumes, private networks, gateways, floating IPs and load balancers with the OpenStack Service in the OPCP Cloud Console.**
 
 ## Requirements
 
 - Access to the OPCP Cloud Console, as described in the guide [OPCP Cloud Console](/guides/hosted-private-cloud/opcp/cloud-console-getting-started).
-- The **Compute, Block Storage and Network** service enabled for your Organization by your IT Admin, as described in the guide [Deploying and scaling Compute, Block Storage and Network on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console).
+- The **OpenStack Service** enabled for your Organization by your IT Admin, as described in the guide [Deploying and scaling the OpenStack Service on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console).
 - An SSH public key: the instance creation form requires one.
 - To use gateways and floating IPs: the name of the **external network** of the service, which your IT Admin gives you.
 
@@ -41,10 +41,10 @@ In the sidebar of the OPCP Cloud Console, open the service. It appears under the
 
 The header of the service shows up to two links:
 
-- <code className="action">Console</code> opens the web interface of Compute and Block Storage. This guide describes this interface.
+- <code className="action">Console</code> opens the web interface of the OpenStack Service. This guide describes this interface.
 - <code className="action">Horizon</code> opens the OpenStack Horizon interface, for the cases the Console does not cover yet. It is shown only if your IT Admin deployed Horizon with the service.
 
-<img className="thumbnail" alt="Compute and Block Storage in the OPCP Cloud Console: Console and Horizon links, Overview tab" src="/images/hosted-private-cloud/opcp/compute-block-storage-cloud-console/service_overview.png" loading="lazy" />
+<img className="thumbnail" alt="OpenStack Service in the OPCP Cloud Console: Console and Horizon links, Overview tab" src="/images/hosted-private-cloud/opcp/compute-block-storage-cloud-console/service_overview.png" loading="lazy" />
 
 In the Console, the menu gives access to your resources:
 
@@ -86,7 +86,7 @@ A **flavor** sets the number of vCPUs and the amount of RAM of an instance. In t
 The flavors have no local disk: the system disk of an instance is a block storage volume, whose size you choose.
 
 :::warning
-Only the `opcp-` flavors can run Compute and Block Storage instances. With the OpenStack CLI or Horizon, an instance created with another flavor stays in the `scheduling` state.
+Only the `opcp-` flavors can run instances of the OpenStack Service. With the OpenStack CLI or Horizon, an instance created with another flavor stays in the `scheduling` state.
 
 :::
 
@@ -154,7 +154,7 @@ Whether your instances reach the Internet depends on the network of your company
 
 The instance is `building`, then `active`. The list of instances shows its status, flavor, IP addresses, volumes and networks.
 
-<img className="thumbnail" alt="List of instances in the Compute and Block Storage Console" src="/images/hosted-private-cloud/opcp/compute-block-storage-cloud-console/instances.png" loading="lazy" />
+<img className="thumbnail" alt="List of instances in the OpenStack Service Console" src="/images/hosted-private-cloud/opcp/compute-block-storage-cloud-console/instances.png" loading="lazy" />
 
 ### Making an instance reachable with a floating IP
 
@@ -329,7 +329,7 @@ The following features are not available in the Alpha:
 
 [How to deploy an instance via the OpenStack CLI](/guides/hosted-private-cloud/opcp/how-to-setup-instance-from-cli)
 
-[Deploying and scaling Compute, Block Storage and Network on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console)
+[Deploying and scaling the OpenStack Service on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console)
 
 [[fragment:professional-services|en]]
 

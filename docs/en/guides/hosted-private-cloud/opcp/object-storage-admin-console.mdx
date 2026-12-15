@@ -1,7 +1,7 @@
 ---
 title: Deploying Object Storage on OPCP
 description: Find out how to deploy and size the Object Storage service from the OPCP Admin Console, and enable it for your Organizations
-lastUpdated: 2026-12-01
+lastUpdated: 2026-12-15
 ---
 
 [[fragment:cloudstore-alpha|en]]
@@ -17,7 +17,7 @@ This guide covers what is specific to Object Storage. The general steps (Service
 ## Requirements
 
 - Access to the OPCP Admin Console, as described in the guide [OPCP Admin Console](/guides/hosted-private-cloud/opcp/admin-console-getting-started).
-- **Compute and Block Storage** deployed on the platform, as described in the guide [Deploying and scaling Compute and Block Storage on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console). In the Alpha, the Ceph cluster of Object Storage runs on virtual machines, and these run on the hypervisors of Compute and Block Storage. With the default settings, Object Storage needs room for 5 virtual machines of the `opcp-b3-8` flavor (2 vCPU and 8 GB of RAM each) and about 140 GB of block storage.
+- The **OpenStack Service** deployed on the platform, as described in the guide [Deploying and scaling the OpenStack Service on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console). In the Alpha, the Ceph cluster of Object Storage runs on virtual machines, and these run on the hypervisors of the OpenStack Service. With the default settings, Object Storage needs room for 5 virtual machines of the `opcp-b3-8` flavor (2 vCPU and 8 GB of RAM each) and about 140 GB of block storage.
 - An Organization to enable the service for. To create one, read the "[Creating an Organization](/guides/hosted-private-cloud/opcp/admin-console-getting-started#creating-an-organization)" section of the "OPCP Admin Console" guide.
 
 ## Instructions
@@ -26,7 +26,7 @@ This guide covers what is specific to Object Storage. The general steps (Service
 
 | Component | Runs on | Role |
 |-----------|---------|------|
-| **Ceph cluster** | Virtual machines on the Compute and Block Storage hypervisors | Stores the objects. Ceph keeps 3 copies of each object, each on a different virtual machine. RGW serves the S3 API. A management virtual machine (`oob`) synchronises the clocks of the cluster. |
+| **Ceph cluster** | Virtual machines on the OpenStack Service hypervisors | Stores the objects. Ceph keeps 3 copies of each object, each on a different virtual machine. RGW serves the S3 API. A management virtual machine (`oob`) synchronises the clocks of the cluster. |
 | **Control plane** | The OPCP controller | Deployed once per Service Deployment. Runs the S3 entry point, the service that manages S3 access keys, and the web interface of the service. |
 | **Data plane** | The OPCP controller | Created for each Organization when you enable the service for it. Gives the Organization its own S3 project, its access through the OPCP Cloud Console and its own web interface for the service. |
 
@@ -46,14 +46,14 @@ The deployment creates the virtual machines of the Ceph cluster, installs Ceph, 
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `ceph_flavor_mon_nodes` | `opcp-b3-8` | Flavor of the virtual machines that run the Ceph monitors. Use an `opcp-` flavor: only these run on the Compute and Block Storage hypervisors. |
+| `ceph_flavor_mon_nodes` | `opcp-b3-8` | Flavor of the virtual machines that run the Ceph monitors. Use an `opcp-` flavor: only these run on the OpenStack Service hypervisors. |
 | `ceph_flavor_osd_nodes` | `opcp-b3-8` | Flavor of the other Ceph virtual machines. Use an `opcp-` flavor. |
 | `ceph_flavor_oob` | `opcp-b3-8` | Flavor of the management virtual machine. Use an `opcp-` flavor. |
 | `ceph_mon_node_count` | `3` | Number of virtual machines that run a Ceph monitor, from 3 to 9. Use an odd number. |
 | `ceph_osd_node_count` | `4` | Total number of virtual machines that store data, monitors included. Must be at least `ceph_mon_node_count`. |
 | `ceph_osd_volume_size` | `10` | Size in GB of the data volume of each storage virtual machine. The usable capacity is about `ceph_osd_node_count` × `ceph_osd_volume_size` / 3. The default of 10 GB is only enough for a test. |
 | `ceph_system_volume_size` | `20` | Size in GB of the system volume of each virtual machine. |
-| `volume_type` | empty | Cinder volume type of the volumes. Empty means the default volume type of Compute and Block Storage. |
+| `volume_type` | empty | Cinder volume type of the volumes. Empty means the default volume type of the OpenStack Service. |
 | `ntp_server` | empty | IPv4 address of the NTP server the Ceph cluster synchronises its clocks with. Empty means the public Debian NTP servers: set it if your platform has no Internet access. |
 
 :::warning
@@ -126,7 +126,7 @@ The Alpha has the following known limitations:
 | What you notice | What to do |
 |-----------------|------------|
 | The deployment fails because a flavor is not found. | Check that `ceph_flavor_mon_nodes`, `ceph_flavor_osd_nodes` and `ceph_flavor_oob` name existing `opcp-` flavors, for example the default `opcp-b3-8`, then deploy again. |
-| The deployment fails while creating the virtual machines, or they stay in the `scheduling` state. | Check that Compute and Block Storage is `deployed` and that its hypervisors have room for the virtual machines (see the "[Requirements](#requirements)" section). |
+| The deployment fails while creating the virtual machines, or they stay in the `scheduling` state. | Check that the OpenStack Service is `deployed` and that its hypervisors have room for the virtual machines (see the "[Requirements](#requirements)" section). |
 | The Ceph dashboard shows the cluster nearly full. | Ask the Organizations to delete data they no longer need. The cluster cannot be extended in the Alpha. |
 
 ## Go further
@@ -135,7 +135,7 @@ The Alpha has the following known limitations:
 
 [Using Object Storage on OPCP](/guides/hosted-private-cloud/opcp/object-storage-cloud-console)
 
-[Deploying and scaling Compute and Block Storage on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console)
+[Deploying and scaling the OpenStack Service on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console)
 
 [Object Storage features and specifications on OPCP](/guides/hosted-private-cloud/opcp/s3-opcp-limitations)
 

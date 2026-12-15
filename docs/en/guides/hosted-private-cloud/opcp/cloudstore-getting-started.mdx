@@ -1,7 +1,7 @@
 ---
 title: Getting started with Cloud Store
 description: Find out what Cloud Store is, its two consoles and its key concepts — Organizations, Service Deployments, Host Pools and Enabled Services
-lastUpdated: 2026-12-09
+lastUpdated: 2026-12-15
 ---
 
 [[fragment:cloudstore-alpha|en]]
@@ -51,7 +51,7 @@ An **Organization** is the environment in which a group of users consumes the se
 
 #### Service Catalog and Service Deployments
 
-The **Service Catalog** lists the services available on your platform, for example Compute, Block Storage and Network or Object Storage. From the catalogue, the IT Admin deploys a chosen version of a service onto the infrastructure. The result is a **Service Deployment**. All Service Deployments are collected in the OPCP Admin Console, under <code className="action">Management</code> > <code className="action">Deployments</code>.
+The **Service Catalog** lists the services available on your platform, for example the OpenStack Service or Object Storage. From the catalogue, the IT Admin deploys a chosen version of a service onto the infrastructure. The result is a **Service Deployment**. All Service Deployments are collected in the OPCP Admin Console, under <code className="action">Management</code> > <code className="action">Deployments</code>.
 
 #### Host Pools
 
@@ -68,7 +68,7 @@ An **Enabled Service** is a Service Deployment enabled for one Organization. It 
 Organizations are isolated from each other at two levels:
 
 - **Identity**: each Organization has its own Keycloak realm, which holds its users, roles and groups.
-- **Cloud Resources**: each service separates the Cloud Resources of the Organizations it is enabled for. For example, Compute, Block Storage and Network holds the resources of each Organization in its own OpenStack Keystone projects.
+- **Cloud Resources**: each service separates the Cloud Resources of the Organizations it is enabled for. For example, the OpenStack Service holds the resources of each Organization in its own OpenStack Keystone projects.
 
 ### Typical journeys
 
@@ -96,9 +96,9 @@ The platform separates authentication into two **Security Zones**, each backed b
 
 [OPCP Cloud Console](/guides/hosted-private-cloud/opcp/cloud-console-getting-started)
 
-[Deploying and scaling Compute, Block Storage and Network on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console)
+[Deploying and scaling the OpenStack Service on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console)
 
-[Using Compute, Block Storage and Network on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-cloud-console)
+[Using the OpenStack Service on OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-cloud-console)
 
 [[fragment:professional-services|en]]
 
