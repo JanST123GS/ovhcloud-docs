@@ -1,19 +1,19 @@
 ---
-title: Utiliser Compute and Block Storage sur OPCP
-description: Découvrez comment créer des instances, des volumes et des réseaux privés avec le service Compute and Block Storage dans l'OPCP Cloud Console
-lastUpdated: 2026-11-30
+title: Utiliser OpenStack Service sur OPCP
+description: Découvrez comment créer des instances, des volumes et des réseaux privés avec le service OpenStack Service dans l'OPCP Cloud Console
+lastUpdated: 2026-12-15
 ---
 
 [[fragment:cloudstore-alpha]]
 
 ## Objectif
 
-**Ce guide explique aux utilisateurs d'une organisation comment créer des instances (machines virtuelles), des volumes de stockage block et des réseaux privés avec le service Compute and Block Storage dans l'OPCP Cloud Console.**
+**Ce guide explique aux utilisateurs d'une organisation comment créer des instances (machines virtuelles), des volumes de stockage block et des réseaux privés avec le service OpenStack Service dans l'OPCP Cloud Console.**
 
 ## Prérequis
 
 - Disposer d'un accès à l'OPCP Cloud Console, comme décrit dans notre guide « [OPCP Cloud Console](/guides/hosted-private-cloud/opcp/cloud-console-getting-started) ».
-- Disposer du service **Compute and Block Storage**, activé pour votre organisation par votre IT Admin comme décrit dans notre guide « [Déployer et faire évoluer Compute and Block Storage sur OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console) ».
+- Disposer du service **OpenStack Service**, activé pour votre organisation par votre IT Admin comme décrit dans notre guide « [Déployer et faire évoluer OpenStack Service sur OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console) ».
 - Disposer d'une clé publique SSH : le formulaire de création d'instance en exige une.
 
 ## En pratique
@@ -35,10 +35,10 @@ Dans la barre latérale de l'OPCP Cloud Console, ouvrez le service. Il apparaît
 
 L'en-tête du service affiche jusqu'à 2 liens :
 
-- <code className="action">Console</code> ouvre l'interface web de Compute and Block Storage. Ce guide décrit cette interface.
+- <code className="action">Console</code> ouvre l'interface web de OpenStack Service. Ce guide décrit cette interface.
 - <code className="action">Horizon</code> ouvre l'interface OpenStack Horizon, pour les cas que la Console ne couvre pas encore. Ce lien n'apparaît que si votre IT Admin a déployé Horizon avec le service.
 
-<img className="thumbnail" alt="Service Compute and Block Storage dans l'OPCP Cloud Console, liens Console et Horizon, onglet Overview" src="/images/hosted-private-cloud/opcp/compute-block-storage-cloud-console/service_overview.png" loading="lazy" />
+<img className="thumbnail" alt="Service OpenStack Service dans l'OPCP Cloud Console, liens Console et Horizon, onglet Overview" src="/images/hosted-private-cloud/opcp/compute-block-storage-cloud-console/service_overview.png" loading="lazy" />
 
 Dans la Console, le menu donne accès à vos ressources :
 
@@ -78,7 +78,7 @@ Un **gabarit** (*flavor*) définit le nombre de vCPU et la quantité de RAM d'un
 Les gabarits n'ont pas de disque local : le disque système d'une instance est un volume de stockage block, dont vous choisissez la taille.
 
 :::warning
-Seuls les gabarits `opcp-` peuvent exécuter des instances Compute and Block Storage. Avec la CLI OpenStack ou Horizon, une instance créée avec un autre gabarit reste à l'état `scheduling`.
+Seuls les gabarits `opcp-` peuvent exécuter des instances OpenStack Service. Avec la CLI OpenStack ou Horizon, une instance créée avec un autre gabarit reste à l'état `scheduling`.
 
 :::
 
@@ -124,7 +124,7 @@ Dans l'Alpha, les réseaux privés ne peuvent pas être connectés à Internet. 
 
 L'instance passe à l'état `building`, puis `active`. La liste des instances affiche son statut, son gabarit, ses adresses IP, ses volumes et ses réseaux.
 
-<img className="thumbnail" alt="Liste des instances dans la Console Compute and Block Storage" src="/images/hosted-private-cloud/opcp/compute-block-storage-cloud-console/instances.png" loading="lazy" />
+<img className="thumbnail" alt="Liste des instances dans la Console OpenStack Service" src="/images/hosted-private-cloud/opcp/compute-block-storage-cloud-console/instances.png" loading="lazy" />
 
 ### Se connecter à une instance
 
@@ -208,7 +208,7 @@ Les fonctionnalités suivantes ne sont pas disponibles dans l'Alpha :
 
 [Comment installer une instance depuis la CLI OpenStack](/guides/hosted-private-cloud/opcp/how-to-setup-instance-from-cli)
 
-[Déployer et faire évoluer Compute and Block Storage sur OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console)
+[Déployer et faire évoluer OpenStack Service sur OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console)
 
 [[fragment:professional-services]]
 

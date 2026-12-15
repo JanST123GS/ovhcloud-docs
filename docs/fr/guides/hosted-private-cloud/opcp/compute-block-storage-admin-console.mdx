@@ -1,18 +1,18 @@
 ---
-title: Déployer et faire évoluer Compute and Block Storage sur OPCP
-description: Découvrez comment déployer, configurer et faire évoluer Compute and Block Storage depuis l'OPCP Admin Console, et l'activer pour des organisations
-lastUpdated: 2026-12-01
+title: Déployer et faire évoluer OpenStack Service sur OPCP
+description: Découvrez comment déployer, configurer et faire évoluer OpenStack Service depuis l'OPCP Admin Console, et l'activer pour des organisations
+lastUpdated: 2026-12-15
 ---
 
 [[fragment:cloudstore-alpha]]
 
 ## Objectif
 
-**Ce guide explique aux IT Admins comment déployer le service Compute and Block Storage depuis l'OPCP Admin Console, le configurer, le faire évoluer et l'activer pour des organisations.**
+**Ce guide explique aux IT Admins comment déployer le service OpenStack Service depuis l'OPCP Admin Console, le configurer, le faire évoluer et l'activer pour des organisations.**
 
-**Compute and Block Storage** fournit des machines virtuelles (instances), des volumes de stockage block persistants et des réseaux privés aux organisations de votre plateforme. Il repose sur OpenStack : Nova exécute les instances sur des hyperviseurs, et Cinder stocke les volumes dans un cluster Ceph. Les hyperviseurs et le cluster Ceph fonctionnent sur des hôtes bare metal de votre OPCP.
+**OpenStack Service** fournit des machines virtuelles (instances), des volumes de stockage block persistants et des réseaux privés aux organisations de votre plateforme. Il repose sur OpenStack : Nova exécute les instances sur des hyperviseurs, et Cinder stocke les volumes dans un cluster Ceph. Les hyperviseurs et le cluster Ceph fonctionnent sur des hôtes bare metal de votre OPCP.
 
-Ce guide couvre ce qui est propre à Compute and Block Storage. Les étapes générales (Service Catalog, déploiements de service, organisations) sont décrites dans notre guide « [OPCP Admin Console](/guides/hosted-private-cloud/opcp/admin-console-getting-started) ». L'utilisation du service par les utilisateurs d'une organisation est décrite dans notre guide « [Utiliser Compute and Block Storage sur OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-cloud-console) ».
+Ce guide couvre ce qui est propre à OpenStack Service. Les étapes générales (Service Catalog, déploiements de service, organisations) sont décrites dans notre guide « [OPCP Admin Console](/guides/hosted-private-cloud/opcp/admin-console-getting-started) ». L'utilisation du service par les utilisateurs d'une organisation est décrite dans notre guide « [Utiliser OpenStack Service sur OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-cloud-console) ».
 
 ## Prérequis
 
@@ -60,7 +60,7 @@ Vous avez besoin d'un [accès à OPCP via la CLI OpenStack](/guides/hosted-priva
 
 ### Déployer le service
 
-1. Accédez à <code className="action">Management</code> > <code className="action">Service Catalog</code> et ouvrez **Compute and Block Storage**. Cliquez sur <code className="action">New deployment</code>.
+1. Accédez à <code className="action">Management</code> > <code className="action">Service Catalog</code> et ouvrez **OpenStack Service**. Cliquez sur <code className="action">New deployment</code>.
 2. **Choisissez la version de votre service** (`Choose the version of your service`), puis cliquez sur <code className="action">Next</code>.
 3. **Affectez les pools d'hôtes** (`Allocate the host pools`) :
     - `compute` : sélectionnez les hôtes qui deviennent des hyperviseurs ;
@@ -82,7 +82,7 @@ Le déploiement installe les hyperviseurs et le cluster Ceph. Il dure de plusieu
 
 Une fois le déploiement de service `deployed`, son onglet <code className="action">Host pools</code> liste les hôtes des pools d'hôtes `compute` et `storage`.
 
-<img className="thumbnail" alt="Onglet Host pools d'un déploiement de service Compute and Block Storage : hôtes compute et storage" src="/images/hosted-private-cloud/opcp/compute-block-storage-admin-console/deployment_host_pools.png" loading="lazy" />
+<img className="thumbnail" alt="Onglet Host pools d'un déploiement de service OpenStack Service : hôtes compute et storage" src="/images/hosted-private-cloud/opcp/compute-block-storage-admin-console/deployment_host_pools.png" loading="lazy" />
 
 Les gabarits d'instance (gabarits `opcp-`) et l'agrégat d'hôtes qui les place sur les hyperviseurs sont fournis par OPCP. Chaque hyperviseur du pool d'hôtes `compute` rejoint cet agrégat lors de sa mise en place : les organisations peuvent donc créer des instances dès que le déploiement de service est `deployed`.
 
@@ -113,7 +113,7 @@ Activez le déploiement de service pour chaque organisation qui a besoin d'insta
 - Les hyperviseurs et le cluster Ceph sont partagés entre les organisations : l'étape du pool d'hôtes est marquée `not applicable`.
 - Aucune propriété n'est à renseigner : le service récupère tout ce dont il a besoin dans les Outputs du déploiement de service.
 
-Le service activé est `deploying`, puis `deployed`. Les utilisateurs de l'organisation trouvent alors **Compute and Block Storage** dans l'OPCP Cloud Console. Transmettez-leur notre guide « [Utiliser Compute and Block Storage sur OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-cloud-console) ».
+Le service activé est `deploying`, puis `deployed`. Les utilisateurs de l'organisation trouvent alors **OpenStack Service** dans l'OPCP Cloud Console. Transmettez-leur notre guide « [Utiliser OpenStack Service sur OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-cloud-console) ».
 
 ### Faire évoluer le service
 
@@ -192,7 +192,7 @@ L'Alpha présente les limitations connues suivantes :
 
 | Limitation | Que faire |
 |------------|-----------|
-| Compute and Block Storage ne peut être déployé qu'une seule fois par plateforme : un second déploiement échoue. | Ne déployez le service qu'une seule fois par plateforme. |
+| OpenStack Service ne peut être déployé qu'une seule fois par plateforme : un second déploiement échoue. | Ne déployez le service qu'une seule fois par plateforme. |
 | Un déploiement de service ne peut pas être mis à jour sur place. | Supprimez-le comme décrit dans la section « [Supprimer le service](#supprimer-le-service) », puis contactez OVHcloud pour faire nettoyer les ressources restantes avant de déployer la nouvelle version. |
 | La désactivation du service échoue pour une organisation dont le nom contient une espace, ce qui bloque la suppression du déploiement de service. Une organisation ne peut pas être renommée. | Utilisez des noms d'organisation sans espace. Pour une organisation existante dont le nom contient une espace, contactez OVHcloud pour faire désactiver le service pour elle. |
 | La suppression d'un déploiement de service laisse des ressources derrière elle, dont le marqueur qui fait de son cluster Ceph le type de volume par défaut, et le cluster Ceph est volontairement conservé. Un nouveau déploiement échoue tant qu'elles n'ont pas été nettoyées. | Contactez OVHcloud pour les faire nettoyer avant de redéployer. |
@@ -209,7 +209,7 @@ L'Alpha présente les limitations connues suivantes :
 
 [OPCP Admin Console](/guides/hosted-private-cloud/opcp/admin-console-getting-started)
 
-[Utiliser Compute and Block Storage sur OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-cloud-console)
+[Utiliser OpenStack Service sur OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-cloud-console)
 
 [Stockage Block Ceph RBD : Performance, Résilience et Scalabilité avec OpenStack](/guides/hosted-private-cloud/opcp/storage-ceph-rbd-overview)
 

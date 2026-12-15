@@ -1,7 +1,7 @@
 ---
 title: Déployer Object Storage sur OPCP
 description: Découvrez comment déployer et dimensionner le service Object Storage depuis l'OPCP Admin Console, et l'activer pour des organisations
-lastUpdated: 2026-12-01
+lastUpdated: 2026-12-15
 ---
 
 [[fragment:cloudstore-alpha]]
@@ -17,7 +17,7 @@ Ce guide couvre ce qui est propre à Object Storage. Les étapes générales (Se
 ## Prérequis
 
 - Disposer d'un accès à l'OPCP Admin Console, comme décrit dans notre guide « [OPCP Admin Console](/guides/hosted-private-cloud/opcp/admin-console-getting-started) ».
-- Disposer du service **Compute and Block Storage** déployé sur la plateforme, comme décrit dans notre guide « [Déployer et faire évoluer Compute and Block Storage sur OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console) ». Dans l'Alpha, le cluster Ceph d'Object Storage fonctionne sur des machines virtuelles, qui s'exécutent sur les hyperviseurs de Compute and Block Storage. Avec les paramètres par défaut, Object Storage a besoin de place pour 5 machines virtuelles du gabarit `opcp-b3-8` (2 vCPU et 8 Go de RAM chacune) et d'environ 140 Go de stockage block.
+- Disposer du service **OpenStack Service** déployé sur la plateforme, comme décrit dans notre guide « [Déployer et faire évoluer OpenStack Service sur OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console) ». Dans l'Alpha, le cluster Ceph d'Object Storage fonctionne sur des machines virtuelles, qui s'exécutent sur les hyperviseurs de OpenStack Service. Avec les paramètres par défaut, Object Storage a besoin de place pour 5 machines virtuelles du gabarit `opcp-b3-8` (2 vCPU et 8 Go de RAM chacune) et d'environ 140 Go de stockage block.
 - Disposer d'une organisation pour laquelle activer le service. Pour en créer une, consultez la section « [Créer une organisation](/guides/hosted-private-cloud/opcp/admin-console-getting-started#créer-une-organisation) » du guide « OPCP Admin Console ».
 
 ## En pratique
@@ -26,7 +26,7 @@ Ce guide couvre ce qui est propre à Object Storage. Les étapes générales (Se
 
 | Composant | S'exécute sur | Rôle |
 |-----------|---------------|------|
-| **Cluster Ceph** | Des machines virtuelles sur les hyperviseurs de Compute and Block Storage | Stocke les objets. Ceph conserve 3 copies de chaque objet, chacune sur une machine virtuelle différente. RGW sert l'API S3. Une machine virtuelle de gestion (`oob`) synchronise les horloges du cluster. |
+| **Cluster Ceph** | Des machines virtuelles sur les hyperviseurs de OpenStack Service | Stocke les objets. Ceph conserve 3 copies de chaque objet, chacune sur une machine virtuelle différente. RGW sert l'API S3. Une machine virtuelle de gestion (`oob`) synchronise les horloges du cluster. |
 | **Control plane** | Le contrôleur OPCP | Déployé une fois par déploiement de service. Exécute le point d'entrée S3, le service qui gère les clés d'accès S3 et l'interface web du service. |
 | **Data plane** | Le contrôleur OPCP | Créé pour chaque organisation lorsque vous activez le service pour elle. Donne à l'organisation son propre projet S3, son accès via l'OPCP Cloud Console et sa propre interface web pour le service. |
 
@@ -46,14 +46,14 @@ Le déploiement crée les machines virtuelles du cluster Ceph, installe Ceph, pu
 
 | Paramètre | Valeur par défaut | Description |
 |-----------|-------------------|-------------|
-| `ceph_flavor_mon_nodes` | `opcp-b3-8` | Gabarit des machines virtuelles qui exécutent les moniteurs Ceph. Utilisez un gabarit `opcp-` : seuls ces gabarits s'exécutent sur les hyperviseurs de Compute and Block Storage. |
+| `ceph_flavor_mon_nodes` | `opcp-b3-8` | Gabarit des machines virtuelles qui exécutent les moniteurs Ceph. Utilisez un gabarit `opcp-` : seuls ces gabarits s'exécutent sur les hyperviseurs de OpenStack Service. |
 | `ceph_flavor_osd_nodes` | `opcp-b3-8` | Gabarit des autres machines virtuelles Ceph. Utilisez un gabarit `opcp-`. |
 | `ceph_flavor_oob` | `opcp-b3-8` | Gabarit de la machine virtuelle de gestion. Utilisez un gabarit `opcp-`. |
 | `ceph_mon_node_count` | `3` | Nombre de machines virtuelles qui exécutent un moniteur Ceph, de 3 à 9. Utilisez un nombre impair. |
 | `ceph_osd_node_count` | `4` | Nombre total de machines virtuelles qui stockent des données, moniteurs compris. Doit être au moins égal à `ceph_mon_node_count`. |
 | `ceph_osd_volume_size` | `10` | Taille en Go du volume de données de chaque machine virtuelle de stockage. La capacité utile est d'environ `ceph_osd_node_count` × `ceph_osd_volume_size` / 3. La valeur par défaut de 10 Go ne suffit que pour un test. |
 | `ceph_system_volume_size` | `20` | Taille en Go du volume système de chaque machine virtuelle. |
-| `volume_type` | vide | Type de volume Cinder des volumes. Si le champ est vide, le type de volume par défaut de Compute and Block Storage s'applique. |
+| `volume_type` | vide | Type de volume Cinder des volumes. Si le champ est vide, le type de volume par défaut de OpenStack Service s'applique. |
 | `ntp_server` | vide | Adresse IPv4 du serveur NTP avec lequel le cluster Ceph synchronise ses horloges. Si le champ est vide, le cluster utilise les serveurs NTP publics de Debian : renseignez-le si votre plateforme n'a pas d'accès à Internet. |
 
 :::warning
@@ -126,7 +126,7 @@ L'Alpha présente les limitations connues suivantes :
 | Ce que vous constatez | Que faire |
 |-----------------------|-----------|
 | Le déploiement échoue car un gabarit est introuvable. | Vérifiez que `ceph_flavor_mon_nodes`, `ceph_flavor_osd_nodes` et `ceph_flavor_oob` désignent des gabarits `opcp-` existants, par exemple `opcp-b3-8` (valeur par défaut), puis déployez à nouveau. |
-| Le déploiement échoue lors de la création des machines virtuelles, ou celles-ci restent à l'état `scheduling`. | Vérifiez que Compute and Block Storage est `deployed` et que ses hyperviseurs ont la place nécessaire pour les machines virtuelles (reportez-vous à la section « [Prérequis](#prérequis) »). |
+| Le déploiement échoue lors de la création des machines virtuelles, ou celles-ci restent à l'état `scheduling`. | Vérifiez que OpenStack Service est `deployed` et que ses hyperviseurs ont la place nécessaire pour les machines virtuelles (reportez-vous à la section « [Prérequis](#prérequis) »). |
 | Le tableau de bord Ceph indique que le cluster est presque plein. | Demandez aux organisations de supprimer les données dont elles n'ont plus besoin. Le cluster ne peut pas être agrandi dans l'Alpha. |
 
 ## Aller plus loin
@@ -135,7 +135,7 @@ L'Alpha présente les limitations connues suivantes :
 
 [Utiliser Object Storage sur OPCP](/guides/hosted-private-cloud/opcp/object-storage-cloud-console)
 
-[Déployer et faire évoluer Compute and Block Storage sur OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console)
+[Déployer et faire évoluer OpenStack Service sur OPCP](/guides/hosted-private-cloud/opcp/compute-block-storage-admin-console)
 
 [Fonctionnalités et spécifications d'Object Storage sur OPCP](/guides/hosted-private-cloud/opcp/s3-opcp-limitations)
 
