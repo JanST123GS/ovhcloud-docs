@@ -1,7 +1,7 @@
 ---
 title: Using the OpenStack Service on OPCP
 description: Find out how to create instances, volumes, private networks, gateways, floating IPs and load balancers with the OpenStack Service in the OPCP Cloud Console
-lastUpdated: 2026-12-15
+lastUpdated: 2026-12-16
 ---
 
 [[fragment:cloudstore-alpha|en]]
@@ -129,16 +129,15 @@ With the OpenStack CLI (see the "[Using the OpenStack CLI](#using-the-openstack-
 ```bash
 EXT_NET=<external network>      # given by your IT Admin
 SUBNET=<subnet of your private network>
-openstack router create my-gateway
-openstack router set --external-gateway "$EXT_NET" my-gateway
+openstack router create --external-gateway "$EXT_NET" my-gateway
 openstack router add subnet my-gateway "$SUBNET"
 ```
+
+The gateway translates the addresses of your instances to its outbound address (SNAT). This is always on in the Alpha.
 
 In Horizon: <code className="action">Project</code> > <code className="action">Network</code> > <code className="action">Routers</code>, <code className="action">Create Router</code> with the external network, then on the router <code className="action">Interfaces</code> > <code className="action">Add Interface</code> with the subnet of your private network.
 
 Whether your instances reach the Internet depends on the network of your company: the gateway gives them access to that network only.
-
-{/* TODO SOV-4937: run as an Organization User (SOV-3772): router create + external gateway without a fixed IP must work with the member role; SNAT stays on by default (Q-30). */}
 
 ### Creating an instance
 
@@ -238,15 +237,23 @@ The instance gets a new network interface with an address from that network. To 
 
 ### Creating a load balancer
 
-A **load balancer** spreads the traffic it receives on one address over the instances of a pool, and sends it only to the instances that pass the health check. In the Alpha, load balancers handle TCP and UDP. Each load balancer runs on two hosts of the platform, one active and one standby.
+A **load balancer** spreads the traffic it receives on one address over the instances of a pool, and sends it only to the instances that pass the health check. In the Alpha, load balancers handle TCP and UDP. Each load balancer runs as two virtual machines of the platform, outside your project: one active and one standby, placed on different hosts where possible.
 
 The example below balances TCP port 80 over two instances of a private network. With the OpenStack CLI:
 
-1. **Create the load balancer** on the subnet of your instances:
+1. **Create the load balancer** on the subnet of your instances, with one of the sizes listed by `openstack loadbalancer flavor list`:
+
+    | Size | vCPU | RAM |
+    |------|------|-----|
+    | `amphora.small` (default) | 1 | 1 GB |
+    | `amphora.medium` | 2 | 2 GB |
+    | `amphora.large` | 4 | 4 GB |
 
     ```bash
-    openstack loadbalancer create --name my-lb --vip-subnet-id "$SUBNET" --wait
+    openstack loadbalancer create --name my-lb --vip-subnet-id "$SUBNET" --flavor amphora.small --wait
     ```
+
+    The load balancer is ready after about a minute.
 
 2. **Create a listener**, the port on which the load balancer receives the traffic:
 
@@ -254,16 +261,16 @@ The example below balances TCP port 80 over two instances of a private network. 
     openstack loadbalancer listener create --name my-listener --protocol TCP --protocol-port 80 my-lb --wait
     ```
 
-3. **Create a pool** and choose how the traffic is spread, here round robin:
+3. **Create a pool** and choose how the traffic is spread: `ROUND_ROBIN` (here) or `LEAST_CONNECTIONS`:
 
     ```bash
     openstack loadbalancer pool create --name my-pool --listener my-listener --protocol TCP --lb-algorithm ROUND_ROBIN --wait
     ```
 
-4. **Add a health check**, which takes an instance out of the pool when it stops answering:
+4. **Add a health check**, which takes an instance out of the pool when it stops answering. With the values below, a stopped instance is taken out after about 20 seconds:
 
     ```bash
-    openstack loadbalancer healthmonitor create --name my-check --type TCP --delay 5 --timeout 3 --max-retries 3 my-pool --wait
+    openstack loadbalancer healthmonitor create --name my-check --type TCP --delay 5 --timeout 3 --max-retries 2 my-pool --wait
     ```
 
 5. **Add the instances** to the pool, with their address on the subnet:
@@ -290,8 +297,6 @@ The load balancer is ready when `openstack loadbalancer show my-lb` shows `provi
 
 In Horizon: <code className="action">Project</code> > <code className="action">Network</code> > <code className="action">Load Balancers</code>, <code className="action">Create Load Balancer</code>. The wizard asks for the same items: subnet, listener, pool, members and health check.
 
-{/* TODO SOV-4937: run these steps as an Organization User on the released package (member role vs Octavia RBAC, ADR-0023), and check the balancing algorithms offered (ROUND_ROBIN, LEAST_CONNECTIONS, SOURCE_IP) and the load balancer flavor/size the user can choose. */}
-
 ### Known limitations
 
 The Alpha has the following known limitations:
@@ -299,8 +304,10 @@ The Alpha has the following known limitations:
 | What you notice | What to do |
 |-----------------|------------|
 | The Console has no screens for gateways and load balancers. | Use Horizon or the OpenStack CLI. |
-| Gateways are not highly available. When the host of a gateway fails, the gateway moves to another host after about two minutes, and open connections are cut. | Make your applications reconnect. Highly available gateways are planned for the Beta. |
-| After the loss of a host, a load balancer keeps running without a standby. | Recreate the load balancer to get a standby again. |
+| Gateways are not highly available. When the host of a gateway fails, the gateway moves to another host after two to four minutes, and open connections are cut. | Make your applications reconnect. Highly available gateways are planned for the Beta. |
+| One of the two virtual machines of a load balancer fails. | Nothing to do: the other keeps serving and the service builds a replacement by itself. No failover time is committed in the Alpha. |
+| Creating a gateway, a floating IP or a load balancer fails with `Quota exceeded for resources: ['router']`, `['floatingip']` or `Quota has been met for resources: Load Balancer`. | Your project has reached its limit: by default 10 gateways and 50 floating IPs. Delete the ones you no longer use, or ask your IT Admin to raise the limit. |
+| The outbound address translation (SNAT) of a gateway cannot be turned off: `openstack router set --disable-snat` is refused. | None in the Alpha. |
 | Load balancers handle TCP and UDP only. | Handle HTTP and TLS in your instances. |
 | Floating IPs and load balancers work with instances only, not with bare-metal hosts. | None in the Alpha. |
 | User data entered in the Console is not applied. | Paste it base64-encoded (see the "[Connecting to an instance](#connecting-to-an-instance)" section). |
