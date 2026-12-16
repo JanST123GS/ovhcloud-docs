@@ -97,6 +97,9 @@ You need [OpenStack CLI access to OPCP](/guides/hosted-private-cloud/opcp/how-to
 ### Deploying the service
 
 1. Go to <code className="action">Management</code> > <code className="action">Service Catalog</code> and open **OpenStack Service**. Click <code className="action">New deployment</code>.
+
+    <img className="thumbnail" alt="Service Catalog of the OPCP Admin Console with the OpenStack Service card, its version and its deployment status" src="/images/hosted-private-cloud/opcp/admin-console-getting-started/service_catalog.png" loading="lazy" />
+
 2. **Choose the version of your service**, then click <code className="action">Next</code>.
 3. **Allocate the host pools**:
     - `compute`: select the hosts that become hypervisors;
@@ -119,9 +122,7 @@ The deployment installs the hypervisors, the Ceph cluster and the network hosts.
 
 Once it is `deployed`, the <code className="action">Host pools</code> tab of the Service Deployment lists the hosts of the `compute`, `storage` and `network` Host Pools. Then check the `warnings` output (see the "[Outputs](#outputs)" section).
 
-{/* TODO SOV-4937: new screenshots with the network Host Pool, from the released package. */}
-
-<img className="thumbnail" alt="Host pools tab of an OpenStack Service Deployment: compute and storage hosts" src="/images/hosted-private-cloud/opcp/compute-block-storage-admin-console/deployment_host_pools.png" loading="lazy" />
+<img className="thumbnail" alt="Host pools tab of an OpenStack Service Deployment: two compute hosts, three storage hosts and an empty network Host Pool (shared layout)" src="/images/hosted-private-cloud/opcp/compute-block-storage-admin-console/deployment_host_pools.png" loading="lazy" />
 
 The instance flavors (`opcp-` flavors) and the host aggregate that places them on the hypervisors come with OPCP. Each hypervisor of the `compute` Host Pool joins that aggregate when it is set up, so Organizations can create instances as soon as the Service Deployment is `deployed`.
 

@@ -33,7 +33,7 @@ lastUpdated: 2026-12-16
 
 You manage these resources in the service Console, in Horizon for the cases the Console does not cover yet, or with the OpenStack CLI. In the Alpha, gateways and load balancers are managed in Horizon or with the OpenStack CLI.
 
-{/* TODO SOV-4937: the package sets PANEL_FEATURE_FLOATING_IP=1 since v0.3.1-alpha.1. Check on int2/demo4 what the Console offers for floating IPs (and gateways) and describe it here and in the menu table below. */}
+{/* TODO SOV-4937: the Console has an IP management page for floating IPs (seen on int1 with v0.3.1-alpha.5). Check whether a floating IP can be associated with an instance from that page, and describe it in the floating IP section. */}
 
 ### Opening the service
 
@@ -53,6 +53,7 @@ In the Console, the menu gives access to your resources:
 | <code className="action">Compute</code> > <code className="action">Instances</code> | Your instances. |
 | <code className="action">Storage</code> > <code className="action">Block Storage</code> | Your volumes. |
 | <code className="action">Network</code> > <code className="action">Private Networks</code> | Your private networks. |
+| <code className="action">Network</code> > <code className="action">IP management</code> | Your floating IPs. |
 
 In Horizon, the gateways, floating IPs and load balancers are under <code className="action">Project</code> > <code className="action">Network</code>, in <code className="action">Routers</code>, <code className="action">Floating IPs</code> and <code className="action">Load Balancers</code>.
 
@@ -133,6 +134,18 @@ openstack router create --external-gateway "$EXT_NET" my-gateway
 openstack router add subnet my-gateway "$SUBNET"
 ```
 
+To check the gateway, show its connection to the external network:
+
+```bash
+openstack router show my-gateway -f value -c external_gateway_info
+```
+
+```text
+{'network_id': '<ID of the external network>', 'external_fixed_ips': [{'subnet_id': '<ID of the external subnet>', 'ip_address': '203.0.113.25'}], 'enable_snat': True}
+```
+
+`ip_address` is the outbound address of the gateway, and `enable_snat` is `True`. `openstack router show my-gateway -f value -c status` shows `ACTIVE`.
+
 The gateway translates the addresses of your instances to its outbound address (SNAT). This is always on in the Alpha.
 
 In Horizon: <code className="action">Project</code> > <code className="action">Network</code> > <code className="action">Routers</code>, <code className="action">Create Router</code> with the external network, then on the router <code className="action">Interfaces</code> > <code className="action">Add Interface</code> with the subnet of your private network.
@@ -179,6 +192,10 @@ A **floating IP** is an address of the external network that you attach to an in
     ```bash
     ssh debian@<floating IP>
     ```
+
+In the Console, <code className="action">Network</code> > <code className="action">IP management</code> lists your floating IPs, with their status (`in use` or `free`), the resource they are assigned to and the fixed IP address they map to. <code className="action">Allocate floating IP</code> reserves a new one. A floating IP attached to a load balancer is shown `in use`, with no assignment.
+
+<img className="thumbnail" alt="IP management page of the Console: three floating IPs, two in use and mapped to fixed IP addresses, one free" src="/images/hosted-private-cloud/opcp/compute-block-storage-cloud-console/floating_ips.png" loading="lazy" />
 
 To release the address, detach it with `openstack server remove floating ip <instance> <floating IP>`, then delete it with `openstack floating ip delete <floating IP>`. A floating IP you keep stays reserved for your Organization.
 
@@ -293,7 +310,21 @@ The example below balances TCP port 80 over two instances of a private network. 
     openstack floating ip create --port "$VIP_PORT" "$EXT_NET"
     ```
 
-The load balancer is ready when `openstack loadbalancer show my-lb` shows `provisioning_status` `ACTIVE` and `operating_status` `ONLINE`. For UDP, use `--protocol UDP` for the listener and the pool, and `--type UDP-CONNECT` for the health check.
+Check the load balancer and its instances:
+
+```bash
+openstack loadbalancer show my-lb -f value -c operating_status -c provisioning_status
+openstack loadbalancer member list my-pool -f value -c address -c provisioning_status -c operating_status
+```
+
+```text
+ONLINE
+ACTIVE
+ACTIVE 192.168.1.10 ONLINE
+ACTIVE 192.168.1.11 ONLINE
+```
+
+The load balancer is ready when its operating status is `ONLINE` and its provisioning status `ACTIVE` (first two lines). Each instance of the pool is `ONLINE` while it passes the health check, and `ERROR` once the health check has taken it out. For UDP, use `--protocol UDP` for the listener and the pool, and `--type UDP-CONNECT` for the health check.
 
 In Horizon: <code className="action">Project</code> > <code className="action">Network</code> > <code className="action">Load Balancers</code>, <code className="action">Create Load Balancer</code>. The wizard asks for the same items: subnet, listener, pool, members and health check.
 
